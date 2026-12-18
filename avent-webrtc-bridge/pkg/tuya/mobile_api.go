@@ -130,7 +130,6 @@ func (c *MobileSDKClient) buildParams(action, version string, postData interface
 		"appVersion":        c.AppVersion,
 		"appRnVersion":      "5.92",
 		"channel":           "oem",
-		"chKey":             c.ChKey,
 		"clientId":          c.AppKey,
 		"cp":                "gzip",
 		"deviceCoreVersion": c.SDKVersion,
@@ -251,20 +250,12 @@ func (c *MobileSDKClient) GetWebRTCConfig(deviceID string) (*WebRTCConfigRespons
 }
 
 func (c *MobileSDKClient) DeriveMQTTConfig(ecode string) *MQTConfig {
-	md5SignKey := fmt.Sprintf("%x", md5.Sum([]byte(c.SigningKey)))
-	pwFull := fmt.Sprintf("%x", md5.Sum([]byte(md5SignKey+ecode)))
-	password := pwFull[8:24]
-	md5AppKey := fmt.Sprintf("%x", md5.Sum([]byte(c.AppKey)))
-	userTail := fmt.Sprintf("%x", md5.Sum([]byte(md5AppKey+ecode)))
-	msid := userTail[len(userTail)-16:]
-	return &MQTConfig{Msid: msid, Password: password}
+	pwFull := fmt.Sprintf("%x", md5.Sum([]byte(ecode)))
+	return &MQTConfig{Password: pwFull[8:24]}
 }
 
 func (c *MobileSDKClient) DeriveMQTTUsername(sid, ecode, partnerIdentity string) string {
-	md5AppKey := fmt.Sprintf("%x", md5.Sum([]byte(c.AppKey)))
-	userTail := fmt.Sprintf("%x", md5.Sum([]byte(md5AppKey+ecode)))
-	return fmt.Sprintf("%s_v1_%s_%s_mb_%s%s",
-		partnerIdentity, c.AppKey, c.ChKey, sid, userTail[len(userTail)-16:])
+	return sid
 }
 
 func (c *MobileSDKClient) DeriveMQTTClientID(uid string) string {

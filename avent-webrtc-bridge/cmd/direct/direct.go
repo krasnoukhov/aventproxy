@@ -85,6 +85,9 @@ func runDirect(cmd *cobra.Command, args []string) error {
 
 	apiHost = tuya.NormalizeAPIHost(apiHost)
 	client := tuya.NewMobileSDKClient(signingKey, sid, appKey, deviceID, chKey)
+	client.TTID = "smart_life"
+	client.AppVersion = "3.8.5"
+	client.SDKVersion = "6.7.0"
 	client.BaseURL = tuya.APIBaseURL(apiHost)
 	client.Ecode = ecode
 	client.PartnerIdentity = partner
@@ -107,6 +110,17 @@ func runDirect(cmd *cobra.Command, args []string) error {
 	client.UID = userInfo.ID
 
 	userKey := "direct_" + strings.ReplaceAll(strings.ReplaceAll(userInfo.Email, "@", "_at_"), ".", "_")
+	if err := client.P2PPreLink(cameraID); err != nil {
+		core.Logger.Warn().Err(err).Msg("P2P pre-link failed (non-fatal)")
+	}
+	webrtcConfig, err := client.GetWebRTCConfig(cameraID)
+	if err != nil {
+		return fmt.Errorf("failed to get WebRTC config for camera %s (id %s): %v", cameraName, cameraID, err)
+	}
+	if webrtcConfig.Result.Skill == "" {
+		return fmt.Errorf("WebRTC config for camera %s (id %s) has no codec skill", cameraName, cameraID)
+	}
+
 	user := &storage.UserSession{
 		Email:  userInfo.Email,
 		Region: "direct",
@@ -131,6 +145,7 @@ func runDirect(cmd *cobra.Command, args []string) error {
 		Category:   "sp",
 		RTSPPath:   rtspPath,
 		UserKey:    userKey,
+		Skill:      webrtcConfig.Result.Skill,
 	}
 
 	if err := storageManager.SaveUser("direct", userInfo.Email, user.SessionData); err != nil {
@@ -141,6 +156,7 @@ func runDirect(cmd *cobra.Command, args []string) error {
 	}
 
 	server := rtsp.NewRTSPServer(port, storageManager)
+	server.BindAddress = "127.0.0.1"
 	server.MobileClient = client
 	server.Talkback = talkback
 

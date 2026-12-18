@@ -490,6 +490,7 @@ func (rf *RTPForwarder) releaseVideoGap() {
 func (rf *RTPForwarder) forwardOrderedVideo(packet *rtp.Packet) {
 	// The clock and the parameter-set cache run whether or not anyone
 	// watches: the first viewer still needs the SPS and PPS that came before.
+	packet.PayloadType = 96 // match the SDP; WebRTC may negotiate another PT
 	packet.Timestamp = rf.videoTs.timestamp(packet.Marker, 90000)
 	packet.SequenceNumber += rf.videoSeqOffset
 
