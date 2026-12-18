@@ -1,0 +1,54 @@
+name: Bridge binaries
+
+# Static Linux bridge builds for homeassistant-smartlife-intercom.
+on:
+  push:
+    tags: ["smartlife-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: avent-webrtc-bridge
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: avent-webrtc-bridge/go.mod
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+        run: |
+          mkdir -p dist
+          for arch in amd64 arm64; do
+            GOARCH=$arch go build -trimpath -ldflags="-s -w" \
+              -o dist/avent-webrtc-bridge-linux-$arch .
+          done
+          cd dist && sha256sum avent-webrtc-bridge-linux-* > SHA256SUMS && cat SHA256SUMS
+
+      - name: Smoke test
+        run: ./dist/avent-webrtc-bridge-linux-amd64 --help
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: bridge
+          path: avent-webrtc-bridge/dist/*
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "$GITHUB_REF_NAME" --notes "Bridge for homeassistant-smartlife-intercom, built from ${GITHUB_SHA::7}."
